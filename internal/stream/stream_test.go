@@ -900,3 +900,62 @@ func TestDecryptReaderAtCorrupted(t *testing.T) {
 		t.Error("corrupted first read: expected error, got nil")
 	}
 }
+
+func BenchmarkEncryptWriter(b *testing.B) {
+	for _, size := range []int{cs, 1 << 20, 16 << 20} {
+		b.Run(fmt.Sprintf("size=%d", size), func(b *testing.B) {
+			key := make([]byte, chacha20poly1305.KeySize)
+			rand.Read(key)
+			plaintext := make([]byte, size)
+			rand.Read(plaintext)
+			b.SetBytes(int64(size))
+			b.ReportAllocs()
+			for b.Loop() {
+				w, err := stream.NewEncryptWriter(key, io.Discard)
+				if err != nil {
+					b.Fatal(err)
+				}
+				if _, err := w.Write(plaintext); err != nil {
+					b.Fatal(err)
+				}
+				if err := w.Close(); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
+func BenchmarkDecryptReader(b *testing.B) {
+	for _, size := range []int{cs, 1 << 20, 16 << 20} {
+		b.Run(fmt.Sprintf("size=%d", size), func(b *testing.B) {
+			key := make([]byte, chacha20poly1305.KeySize)
+			rand.Read(key)
+			plaintext := make([]byte, size)
+			rand.Read(plaintext)
+			buf := &bytes.Buffer{}
+			w, err := stream.NewEncryptWriter(key, buf)
+			if err != nil {
+				b.Fatal(err)
+			}
+			if _, err := w.Write(plaintext); err != nil {
+				b.Fatal(err)
+			}
+			if err := w.Close(); err != nil {
+				b.Fatal(err)
+			}
+			ciphertext := buf.Bytes()
+			b.SetBytes(int64(size))
+			b.ReportAllocs()
+			for b.Loop() {
+				r, err := stream.NewDecryptReader(key, bytes.NewReader(ciphertext))
+				if err != nil {
+					b.Fatal(err)
+				}
+				if _, err := io.Copy(io.Discard, r); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
