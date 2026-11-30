@@ -33,6 +33,8 @@ func TestInspectTagStanzas(t *testing.T) {
 		stanzaType string
 		want       string
 	}{
+		{stanzaType: "p256tagv2", want: "no"},
+		{stanzaType: "mlkem768p256tagv2", want: "yes"},
 		{stanzaType: "p256tag", want: "no"},
 		{stanzaType: "mlkem768p256tag", want: "yes"},
 	}
