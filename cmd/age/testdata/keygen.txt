@@ -1,21 +1,46 @@
 exec age-keygen
 stdout '# created: 20'
-stdout '# public key: age1'
-stdout 'AGE-SECRET-KEY-1'
-stderr 'Public key: age1'
-
-exec age-keygen -pq
-stdout '# created: 20'
 stdout '# public key: age1pq1'
 stdout 'AGE-SECRET-KEY-PQ-1'
 stderr 'Public key: age1pq1'
 
-exec age-keygen -pq -o key.txt
+exec age-keygen -pq
+stdout '# public key: age1pq1'
+stdout 'AGE-SECRET-KEY-PQ-1'
+stderr 'Public key: age1pq1'
+
+exec age-keygen -pq=false
+stdout '# created: 20'
+stdout '# public key: age1'
+stdout 'AGE-SECRET-KEY-1'
+stderr 'Public key: age1'
+! stdout age1pq1
+! stdout AGE-SECRET-KEY-PQ-1
+! stderr age1pq1
+
+exec age-keygen -o key.txt
 ! stdout .
 stderr 'Public key: age1pq1'
 grep '# created: 20' key.txt
 grep '# public key: age1pq1' key.txt
 grep 'AGE-SECRET-KEY-PQ-1' key.txt
+
+exec age-keygen -pq=false -o classic.txt
+! stdout .
+stderr 'Public key: age1'
+! stderr age1pq1
+grep '# public key: age1' classic.txt
+grep 'AGE-SECRET-KEY-1' classic.txt
+! grep age1pq1 classic.txt
+
+exec age-keygen -y classic.txt
+stdout age1
+! stdout age1pq1
+
+! exec age-keygen -y -pq key.txt
+stderr 'pq cannot be used with -y'
+! exec age-keygen -y -pq=false key.txt
+stderr 'pq cannot be used with -y'
 
 stdin key.txt
 exec age-keygen -y

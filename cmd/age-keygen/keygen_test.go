@@ -49,7 +49,7 @@ func TestOutputWriteErrors(t *testing.T) {
 		stdin string
 	}{
 		{"generate", nil, ""},
-		{"generate PQ", []string{"-pq"}, ""},
+		{"generate X25519", []string{"-pq=false"}, ""},
 		{"convert", []string{"-y"}, identity.String() + "\n"},
 	}
 	for _, tt := range tests {

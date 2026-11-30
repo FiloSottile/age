@@ -18,18 +18,17 @@ import (
 )
 
 const usage = `Usage:
-    age-keygen [-pq] [-o OUTPUT]
+    age-keygen [-pq=false] [-o OUTPUT]
     age-keygen -y [-o OUTPUT] [INPUT]
 
 Options:
-    -pq                       Generate a post-quantum hybrid ML-KEM-768 + X25519 key pair.
-                              (This might become the default in the future.)
+    -pq=false                 Generate a classic X25519 key pair, instead of a
+                              post-quantum hybrid ML-KEM-768 + X25519 one.
     -o, --output OUTPUT       Write the result to the file at path OUTPUT.
     -y                        Convert an identity file to a recipients file.
 
-age-keygen generates a new native X25519 or, with the -pq flag, post-quantum
-hybrid ML-KEM-768 + X25519 key pair, and outputs it to standard output or to
-the OUTPUT file.
+age-keygen generates a new native post-quantum hybrid ML-KEM-768 + X25519 key
+pair, and outputs it to standard output or to the OUTPUT file.
 
 When generating a key, if the output is not going to a terminal, the public key
 is printed to standard error. If OUTPUT already exists, it is not overwritten.
@@ -41,20 +40,20 @@ output, one per line, with no comments.
 Examples:
 
     $ age-keygen
-    # created: 2021-01-02T15:30:45+01:00
-    # public key: age1lvyvwawkr0mcnnnncaghunadrqkmuf9e6507x9y920xxpp866cnql7dp2z
-    AGE-SECRET-KEY-1N9JEPW6DWJ0ZQUDX63F5A03GX8QUW7PXDE39N8UYF82VZ9PC8UFS3M7XA9
-
-    $ age-keygen -pq
     # created: 2025-11-17T12:15:17+01:00
     # public key: age1pq1pd[... 1950 more characters ...]
     AGE-SECRET-KEY-PQ-1XXC4XS9DXHZ6TREKQTT3XECY8VNNU7GJ83C3Y49D0GZ3ZUME4JWS6QC3EF
 
+    $ age-keygen -pq=false
+    # created: 2021-01-02T15:30:45+01:00
+    # public key: age1lvyvwawkr0mcnnnncaghunadrqkmuf9e6507x9y920xxpp866cnql7dp2z
+    AGE-SECRET-KEY-1N9JEPW6DWJ0ZQUDX63F5A03GX8QUW7PXDE39N8UYF82VZ9PC8UFS3M7XA9
+
     $ age-keygen -o key.txt
-    Public key: age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p
+    Public key: age1pq1cd[... 1950 more characters ...]
 
     $ age-keygen -y key.txt
-    age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p`
+    age1pq1cd[... 1950 more characters ...]`
 
 // Version can be set at link time to override debug.BuildInfo.Main.Version when
 // building manually without git history. It should look like "v1.2.3".
@@ -68,7 +67,7 @@ func main() {
 	var pqFlag, versionFlag, convertFlag bool
 
 	flag.BoolVar(&versionFlag, "version", false, "print the version")
-	flag.BoolVar(&pqFlag, "pq", false, "generate a post-quantum key pair")
+	flag.BoolVar(&pqFlag, "pq", true, "generate a post-quantum key pair")
 	flag.BoolVar(&convertFlag, "y", false, "convert identities to recipients")
 	flag.StringVar(&outFlag, "o", "", "output to `FILE` (default stdout)")
 	flag.StringVar(&outFlag, "output", "", "output to `FILE` (default stdout)")
@@ -88,9 +87,11 @@ func main() {
 	if len(flag.Args()) > 1 && convertFlag {
 		errorf("too many arguments")
 	}
-	if pqFlag && convertFlag {
-		errorf("-pq cannot be used with -y")
-	}
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "pq" && convertFlag {
+			errorf("-pq cannot be used with -y")
+		}
+	})
 
 	var converted []byte
 	if convertFlag {
