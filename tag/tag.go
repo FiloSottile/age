@@ -102,24 +102,47 @@ func (r *Recipient) Wrap(fileKey []byte) ([]*age.Stanza, error) {
 	return s, err
 }
 
-// Tag computes the 4-byte tag for the given ciphertext enc.
+// TagV2 computes the 4-byte tag of a p256tagv2 or mlkem768p256tagv2 stanza with
+// the given encapsulated key enc.
 //
 // This is a low-level method exposed for use by plugins that implement
 // identities compatible with tagged recipients.
+func (r *Recipient) TagV2(enc []byte) ([]byte, error) {
+	label := "age-encryption.org/p256tagv2"
+	if r.Hybrid() {
+		label = "age-encryption.org/mlkem768p256tagv2"
+	}
+	rh := sha256.Sum256(r.Bytes())
+	return r.tag(label, enc, rh[:])
+}
+
+// Tag computes the 4-byte tag of a legacy p256tag or mlkem768p256tag stanza
+// with the given encapsulated key enc.
+//
+// Legacy tags are derived from a truncated hash of the recipient, which allows
+// linking files encrypted to the same recipient. Identities should only use Tag
+// to decrypt existing files, alongside [Recipient.TagV2].
 func (r *Recipient) Tag(enc []byte) ([]byte, error) {
 	label, tagRecipient := "age-encryption.org/p256tag", r.Bytes()
 	if r.Hybrid() {
 		label = "age-encryption.org/mlkem768p256tag"
-		// In hybrid mode, the tag is computed over just the P-256 part.
+		// The legacy hybrid tag is computed over just the P-256 part.
 		tagRecipient = tagRecipient[mlkem.EncapsulationKeySize768:]
-		if len(enc) != mlkem.CiphertextSize768+uncompressedPointSize {
-			return nil, fmt.Errorf("invalid ciphertext size")
-		}
-	} else if len(enc) != uncompressedPointSize {
-		return nil, fmt.Errorf("invalid ciphertext size")
 	}
 	rh := sha256.Sum256(tagRecipient)
-	tag, err := hkdf.Extract(sha256.New, append(slices.Clip(enc), rh[:4]...), []byte(label))
+	return r.tag(label, enc, rh[:4])
+}
+
+func (r *Recipient) tag(label string, enc, recipientHash []byte) ([]byte, error) {
+	encSize := uncompressedPointSize
+	if r.Hybrid() {
+		encSize += mlkem.CiphertextSize768
+	}
+	if len(enc) != encSize {
+		return nil, fmt.Errorf("invalid ciphertext size")
+	}
+	ikm := append(slices.Clip(enc), recipientHash...)
+	tag, err := hkdf.Extract(sha256.New, ikm, []byte(label))
 	if err != nil {
 		return nil, fmt.Errorf("failed to compute tag: %v", err)
 	}

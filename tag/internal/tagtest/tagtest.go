@@ -45,7 +45,13 @@ func (i *ClassicIdentity) Recipient() *tag.Recipient {
 
 func (i *ClassicIdentity) Unwrap(ss []*age.Stanza) ([]byte, error) {
 	for _, s := range ss {
-		if s.Type != "p256tag" {
+		var computeTag func(enc []byte) ([]byte, error)
+		switch s.Type {
+		case "p256tagv2":
+			computeTag = i.Recipient().TagV2
+		case "p256tag":
+			computeTag = i.Recipient().Tag
+		default:
 			continue
 		}
 		if len(s.Args) != 2 {
@@ -69,7 +75,7 @@ func (i *ClassicIdentity) Unwrap(ss []*age.Stanza) ([]byte, error) {
 			return nil, fmt.Errorf("invalid encrypted file key length: %d", len(s.Body))
 		}
 
-		expTag, err := i.Recipient().Tag(enc)
+		expTag, err := computeTag(enc)
 		if err != nil {
 			return nil, fmt.Errorf("failed to compute tag: %v", err)
 		}
@@ -77,7 +83,7 @@ func (i *ClassicIdentity) Unwrap(ss []*age.Stanza) ([]byte, error) {
 			continue
 		}
 
-		r, err := hpke.NewRecipient(enc, i.k, hpke.HKDFSHA256(), hpke.ChaCha20Poly1305(), []byte("age-encryption.org/p256tag"))
+		r, err := hpke.NewRecipient(enc, i.k, hpke.HKDFSHA256(), hpke.ChaCha20Poly1305(), []byte("age-encryption.org/"+s.Type))
 		if err != nil {
 			return nil, fmt.Errorf("failed to unwrap file key: %v", err)
 		}
@@ -116,7 +122,13 @@ func (i *HybridIdentity) Recipient() *tag.Recipient {
 
 func (i *HybridIdentity) Unwrap(ss []*age.Stanza) ([]byte, error) {
 	for _, s := range ss {
-		if s.Type != "mlkem768p256tag" {
+		var computeTag func(enc []byte) ([]byte, error)
+		switch s.Type {
+		case "mlkem768p256tagv2":
+			computeTag = i.Recipient().TagV2
+		case "mlkem768p256tag":
+			computeTag = i.Recipient().Tag
+		default:
 			continue
 		}
 		if len(s.Args) != 2 {
@@ -140,7 +152,7 @@ func (i *HybridIdentity) Unwrap(ss []*age.Stanza) ([]byte, error) {
 			return nil, fmt.Errorf("invalid encrypted file key length: %d", len(s.Body))
 		}
 
-		expTag, err := i.Recipient().Tag(enc)
+		expTag, err := computeTag(enc)
 		if err != nil {
 			return nil, fmt.Errorf("failed to compute tag: %v", err)
 		}
@@ -148,7 +160,7 @@ func (i *HybridIdentity) Unwrap(ss []*age.Stanza) ([]byte, error) {
 			continue
 		}
 
-		r, err := hpke.NewRecipient(enc, i.k, hpke.HKDFSHA256(), hpke.ChaCha20Poly1305(), []byte("age-encryption.org/mlkem768p256tag"))
+		r, err := hpke.NewRecipient(enc, i.k, hpke.HKDFSHA256(), hpke.ChaCha20Poly1305(), []byte("age-encryption.org/"+s.Type))
 		if err != nil {
 			return nil, fmt.Errorf("failed to unwrap file key: %v", err)
 		}
