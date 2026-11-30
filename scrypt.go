@@ -89,8 +89,8 @@ func (r *ScryptRecipient) Wrap(fileKey []byte) ([]*Stanza, error) {
 }
 
 // WrapWithLabels implements [age.RecipientWithLabels], returning a random
-// label. This ensures a ScryptRecipient can't be mixed with other recipients
-// (including other ScryptRecipients).
+// label and the "postquantum" label. The random label ensures a ScryptRecipient
+// can't be mixed with other recipients (including other ScryptRecipients).
 //
 // Users reasonably expect files encrypted to a passphrase to be [authenticated]
 // by that passphrase, i.e. for it to be impossible to produce a file that
@@ -106,7 +106,7 @@ func (r *ScryptRecipient) WrapWithLabels(fileKey []byte) (stanzas []*Stanza, lab
 	if _, err := rand.Read(random); err != nil {
 		return nil, nil, err
 	}
-	labels = []string{hex.EncodeToString(random)}
+	labels = []string{hex.EncodeToString(random), "postquantum"}
 
 	return
 }

@@ -816,3 +816,33 @@ func TestRecipientStanzaLimit(t *testing.T) {
 		}
 	})
 }
+
+func TestScryptLabels(t *testing.T) {
+	r, err := age.NewScryptRecipient("xxx")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.SetWorkFactor(10)
+	_, l1, err := r.WrapWithLabels(make([]byte, 16))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, l2, err := r.WrapWithLabels(make([]byte, 16))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(l1, "postquantum") || !slices.Contains(l2, "postquantum") {
+		t.Errorf("expected the postquantum label, got %q and %q", l1, l2)
+	}
+	if slices.Equal(l1, l2) {
+		t.Errorf("expected different labels, got %q twice", l1)
+	}
+
+	pqc := testRecipient{[]string{"postquantum"}}
+	if _, err := age.Encrypt(io.Discard, r, pqc); err == nil {
+		t.Error("expected scrypt mixed with pqc to fail")
+	}
+	if _, err := age.Encrypt(io.Discard, pqc, r); err == nil {
+		t.Error("expected scrypt mixed with pqc to fail")
+	}
+}
