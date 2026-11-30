@@ -30,10 +30,53 @@ type Metadata struct {
 	} `json:"sizes"`
 }
 
+// classicStanzas maps the recipient stanza types known not to be post-quantum
+// to the public key algorithm they rely on.
+var classicStanzas = map[string]string{
+	"X25519":      "ECC",
+	"ssh-ed25519": "ECC",
+	"p256tagv2":   "ECC",
+	"p256tag":     "ECC",
+	"piv-p256":    "ECC",
+	"ssh-rsa":     "RSA",
+}
+
+// postquantumStanzas are the recipient stanza types known to be post-quantum.
+var postquantumStanzas = map[string]bool{
+	"mlkem768x25519":    true,
+	"scrypt":            true,
+	"mlkem768p256tagv2": true,
+	"mlkem768p256tag":   true,
+}
+
+// ClassicAlgorithm returns the public key algorithm, "ECC" or "RSA", that a
+// recipient stanza type relies on, if the type is known not to be post-quantum.
+// Otherwise, it returns the empty string.
+func ClassicAlgorithm(stanzaType string) string {
+	return classicStanzas[stanzaType]
+}
+
+// Postquantum reports whether a file with the given recipient stanza types is
+// secure against quantum computers.
+//
+// It returns "no" if any of the stanza types is known not to be post-quantum,
+// otherwise "unknown" if any of them is not recognized, and otherwise "yes".
+func Postquantum(stanzaTypes []string) string {
+	pq := "yes"
+	for _, t := range stanzaTypes {
+		switch {
+		case ClassicAlgorithm(t) != "":
+			return "no"
+		case !postquantumStanzas[t]:
+			pq = "unknown"
+		}
+	}
+	return pq
+}
+
 func Inspect(r io.Reader, fileSize int64) (*Metadata, error) {
 	data := &Metadata{
-		Version:     "age-encryption.org/v1",
-		Postquantum: "yes",
+		Version: "age-encryption.org/v1",
 	}
 
 	tr := &trackReader{r: r}
@@ -60,17 +103,8 @@ func Inspect(r io.Reader, fileSize int64) (*Metadata, error) {
 
 	for _, s := range hdr.Recipients {
 		data.StanzaTypes = append(data.StanzaTypes, s.Type)
-		switch s.Type {
-		case "X25519", "ssh-rsa", "ssh-ed25519", "p256tagv2", "p256tag", "piv-p256":
-			data.Postquantum = "no"
-		case "mlkem768x25519", "scrypt", "mlkem768p256tagv2", "mlkem768p256tag":
-			// Keep "yes".
-		default:
-			if data.Postquantum != "no" {
-				data.Postquantum = "unknown"
-			}
-		}
 	}
+	data.Postquantum = Postquantum(data.StanzaTypes)
 
 	// If fileSize is not provided, or if it's the size of the armored file
 	// (which can have LF or CRLF line endings, varying its size), read to
