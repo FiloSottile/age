@@ -70,12 +70,16 @@ func ClassicAlgorithm(stanzaType string) string {
 //
 // It returns "no" if any of the stanza types is known not to be post-quantum,
 // otherwise "unknown" if any of them is not recognized, and otherwise "yes".
+//
+// Types ending in "-grease" are ignored. They are random stanzas that rage adds
+// to exercise the handling of unrecognized recipient types.
 func Postquantum(stanzaTypes []string) string {
 	pq := "yes"
 	for _, t := range stanzaTypes {
 		switch {
 		case ClassicAlgorithm(t) != "":
 			return "no"
+		case strings.HasSuffix(t, "-grease"):
 		case !postquantumStanzas[t]:
 			pq = "unknown"
 		}
