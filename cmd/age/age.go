@@ -24,6 +24,7 @@ import (
 	"filippo.io/age"
 	"filippo.io/age/agessh"
 	"filippo.io/age/armor"
+	"filippo.io/age/internal/format"
 	"filippo.io/age/internal/term"
 	"filippo.io/age/plugin"
 )
@@ -432,6 +433,7 @@ func encrypt(recipients []age.Recipient, in io.Reader, out io.Writer, withArmor 
 		}()
 		out = a
 	}
+	recipients = pqcRecipients(recipients)
 	w, err := age.Encrypt(out, recipients...)
 	if e := new(plugin.NotFoundError); errors.As(err, &e) {
 		errorWithHint(err.Error(),
@@ -440,6 +442,7 @@ func encrypt(recipients []age.Recipient, in io.Reader, out io.Writer, withArmor 
 	} else if err != nil {
 		errorf("%v", err)
 	}
+	pqcWarnRecipients(recipients)
 	if _, err := io.Copy(w, in); err != nil {
 		errorf("%v", err)
 	}
@@ -514,6 +517,13 @@ func decrypt(identities []age.Identity, in io.Reader, out io.Writer) {
 		in = rr
 	}
 
+	// Parse the header to check the recipient types, keeping what was read
+	// to replay it for Decrypt, which reports any parsing errors.
+	parsed := &bytes.Buffer{}
+	hdr, _, _ := format.Parse(io.TeeReader(in, parsed))
+	pqcCheckHeader(hdr)
+	in = io.MultiReader(parsed, in)
+
 	r, err := age.Decrypt(in, identities...)
 	if e := new(plugin.NotFoundError); errors.As(err, &e) {
 		errorWithHint(err.Error(),
@@ -526,6 +536,7 @@ func decrypt(identities []age.Identity, in io.Reader, out io.Writer) {
 	} else if err != nil {
 		errorf("%v", err)
 	}
+	pqcWarnHeader(hdr)
 	if _, err := io.Copy(out, r); err != nil {
 		errorf("%v", err)
 	}

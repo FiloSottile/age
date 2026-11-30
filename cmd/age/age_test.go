@@ -182,6 +182,8 @@ func TestScript(t *testing.T) {
 	testscript.Run(t, testscript.Params{
 		Dir: "testdata",
 		Setup: func(e *testscript.Env) error {
+			// The post-quantum warnings are tested in pqc.txt.
+			e.Setenv("AGE_PQC_WARNINGS", "SILENCE_I_KNOW_ITS_NOT_SAFE")
 			return buildExtraCommands()
 		},
 		// TODO: enable AGEDEBUG=plugin without breaking stderr checks.
