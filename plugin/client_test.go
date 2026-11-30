@@ -10,11 +10,13 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -46,6 +48,12 @@ func TestMain(m *testing.M) {
 			return nil, errors.New("oh my, an error occurred")
 		})
 		os.Exit(p.Main())
+	case "age-plugin-control":
+		p, _ := New("control")
+		p.HandleIdentity(func(data []byte) (age.Identity, error) {
+			return controlIdentity{p}, nil
+		})
+		os.Exit(p.Main())
 	default:
 		os.Exit(m.Run())
 	}
@@ -55,6 +63,18 @@ type testRecipient struct{}
 
 func (testRecipient) Wrap(fileKey []byte) ([]*age.Stanza, error) {
 	return []*age.Stanza{{Type: "test", Body: fileKey}}, nil
+}
+
+// controlText is sent by age-plugin-control as both a message and an error.
+const controlText = "first line\n\tsecond line \x1b[2J\r\x00"
+
+type controlIdentity struct{ p *Plugin }
+
+func (i controlIdentity) Unwrap([]*age.Stanza) ([]byte, error) {
+	if err := i.p.DisplayMessage(controlText); err != nil {
+		return nil, err
+	}
+	return nil, errors.New(controlText)
 }
 
 type testPQCRecipient struct{}
@@ -278,5 +298,57 @@ func TestPluginError(t *testing.T) {
 		t.Errorf("expected error from plugin")
 	} else if !strings.Contains(err.Error(), "oh my, an error occurred") {
 		t.Errorf("expected plugin error, got: %v", err)
+	}
+}
+
+func TestControlCharacters(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows support is TODO")
+	}
+	temp := t.TempDir()
+	testOnlyPluginPath = temp
+	t.Cleanup(func() { testOnlyPluginPath = "" })
+	ex, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Link(ex, filepath.Join(temp, "age-plugin-control")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Join(temp, "age-plugin-control"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	buf := &bytes.Buffer{}
+	id, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := age.Encrypt(buf, id.Recipient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Close()
+
+	// Newlines and tabs are preserved, other control characters are replaced.
+	const want = "first line\n\tsecond line \uFFFD[2J\uFFFD\uFFFD"
+
+	var messages []string
+	printf := func(format string, v ...any) {
+		messages = append(messages, fmt.Sprintf(format, v...))
+	}
+	ui := NewTerminalUI(printf, printf)
+	ui.WaitTimer = nil
+	testPluginIdentity, err := NewIdentity(EncodeIdentity("control", nil), ui)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := age.Decrypt(buf, testPluginIdentity); err == nil {
+		t.Errorf("expected error from plugin")
+	} else if got, want := err.Error(), "control plugin: "+want; got != want {
+		t.Errorf("plugin error = %q, want %q", got, want)
+	}
+	if want := []string{"control plugin: " + want}; !slices.Equal(messages, want) {
+		t.Errorf("plugin messages = %q, want %q", messages, want)
 	}
 }

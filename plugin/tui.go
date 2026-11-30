@@ -16,7 +16,7 @@ import (
 func NewTerminalUI(printf, warningf func(format string, v ...any)) *ClientUI {
 	return &ClientUI{
 		DisplayMessage: func(name, message string) error {
-			printf("%s plugin: %s", name, message)
+			printf("%s plugin: %s", name, term.Sanitize(message))
 			return nil
 		},
 		RequestValue: func(name, message string, isSecret bool) (s string, err error) {

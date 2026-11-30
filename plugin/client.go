@@ -23,6 +23,7 @@ import (
 
 	"filippo.io/age"
 	"filippo.io/age/internal/format"
+	"filippo.io/age/internal/term"
 )
 
 type Recipient struct {
@@ -148,7 +149,7 @@ ReadLoop:
 				return nil, nil, err
 			}
 
-			return nil, nil, fmt.Errorf("%s", s.Body)
+			return nil, nil, errors.New(term.Sanitize(string(s.Body)))
 		case "done":
 			break ReadLoop
 		default:
@@ -291,7 +292,7 @@ ReadLoop:
 				return nil, err
 			}
 
-			return nil, fmt.Errorf("%s", s.Body)
+			return nil, errors.New(term.Sanitize(string(s.Body)))
 		case "done":
 			break ReadLoop
 		default:

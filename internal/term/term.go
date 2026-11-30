@@ -15,13 +15,21 @@ import (
 // characters being printed to the console.
 var enableVirtualTerminalProcessing func(out *os.File) error
 
-func printPrompt(out *os.File, prompt string) {
-	fmt.Fprintf(out, "%s ", strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
+// Sanitize replaces control characters in s with U+FFFD, so that untrusted text
+// can't emit terminal escape sequences. Newlines and tabs are preserved.
+func Sanitize(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) && r != '\n' && r != '\t' {
 			return '\uFFFD'
 		}
 		return r
-	}, prompt))
+	}, s)
+}
+
+func printPrompt(out *os.File, prompt string) {
+	// clearLine only erases one line, so the prompt can't span more than that.
+	prompt = strings.ReplaceAll(Sanitize(prompt), "\n", "\uFFFD")
+	fmt.Fprintf(out, "%s ", prompt)
 }
 
 // clearLine clears the current line on the terminal, or opens a new line if
