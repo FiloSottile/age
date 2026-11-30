@@ -37,21 +37,30 @@ var classicStanzas = map[string]string{
 	"ssh-ed25519": "ECC",
 	"p256tagv2":   "ECC",
 	"p256tag":     "ECC",
-	"piv-p256":    "ECC",
+	"piv-p256":    "ECC", // age-plugin-yubikey, age-plugin-se
+	"tpm-ecc":     "ECC", // age-plugin-tpm
+	"tlock":       "ECC", // tlock, age-plugin-tlock (BLS12-381 pairings)
+	"ledger-k256": "ECC", // age-plugin-ledger
 	"ssh-rsa":     "RSA",
+	// OpenPGP public key encryption, where the algorithm depends on the key.
+	"gpg-v1":          "ECC or RSA", // age-plugin-gpg
+	"resign-pkesk-v1": "ECC or RSA", // age-plugin-resign
 }
 
 // postquantumStanzas are the recipient stanza types known to be post-quantum.
 var postquantumStanzas = map[string]bool{
-	"mlkem768x25519":    true,
-	"scrypt":            true,
-	"mlkem768p256tagv2": true,
-	"mlkem768p256tag":   true,
+	"mlkem768x25519":              true,
+	"scrypt":                      true,
+	"mlkem768p256tagv2":           true,
+	"mlkem768p256tag":             true,
+	"age-encryption.org/fido2prf": true, // typage, age-plugin-fido2prf (symmetric)
+	"fido":                        true, // age-plugin-fido (symmetric)
+	"sntrup761x25519":             true, // age-plugin-sntrup761x25519
 }
 
-// ClassicAlgorithm returns the public key algorithm, "ECC" or "RSA", that a
-// recipient stanza type relies on, if the type is known not to be post-quantum.
-// Otherwise, it returns the empty string.
+// ClassicAlgorithm returns the public key algorithm that a recipient stanza type
+// relies on ("ECC", "RSA", or "ECC or RSA" if it can be either), if the type is
+// known not to be post-quantum. Otherwise, it returns the empty string.
 func ClassicAlgorithm(stanzaType string) string {
 	return classicStanzas[stanzaType]
 }
