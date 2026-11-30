@@ -44,6 +44,13 @@ func warningf(format string, v ...any) {
 	l.Printf("age: warning: "+format, v...)
 }
 
+func warningWithHint(warning string, hints ...string) {
+	l.Printf("age: warning: %s", warning)
+	for _, hint := range hints {
+		l.Printf("age: hint: %s", hint)
+	}
+}
+
 func errorWithHint(error string, hints ...string) {
 	l.Printf("age: error: %s", error)
 	for _, hint := range hints {
