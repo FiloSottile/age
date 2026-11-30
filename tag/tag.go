@@ -157,9 +157,9 @@ func (r *Recipient) tag(label string, enc, recipientHash []byte) ([]byte, error)
 // To unsafely bypass this restriction, wrap Recipient in an [age.Recipient]
 // type that doesn't expose WrapWithLabels.
 func (r *Recipient) WrapWithLabels(fileKey []byte) ([]*age.Stanza, []string, error) {
-	label, arg := "age-encryption.org/p256tag", "p256tag"
+	label, arg := "age-encryption.org/p256tagv2", "p256tagv2"
 	if r.Hybrid() {
-		label, arg = "age-encryption.org/mlkem768p256tag", "mlkem768p256tag"
+		label, arg = "age-encryption.org/mlkem768p256tagv2", "mlkem768p256tagv2"
 	}
 
 	enc, s, err := hpke.NewSender(r.pk, hpke.HKDFSHA256(), hpke.ChaCha20Poly1305(), []byte(label))
@@ -171,7 +171,7 @@ func (r *Recipient) WrapWithLabels(fileKey []byte) ([]*age.Stanza, []string, err
 		return nil, nil, fmt.Errorf("failed to encrypt file key: %v", err)
 	}
 
-	tag, err := r.Tag(enc)
+	tag, err := r.TagV2(enc)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to compute tag: %v", err)
 	}

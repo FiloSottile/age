@@ -156,7 +156,7 @@ func TestTagCollision(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			collisionTag, err := test.recipient.Tag(enc)
+			collisionTag, err := test.recipient.TagV2(enc)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -238,12 +238,14 @@ func TestTagVectors(t *testing.T) {
 	}
 }
 
-// wrap produces a stanza of the given type, which can be a legacy one that
+// wrapLegacy produces a legacy p256tag or mlkem768p256tag stanza, which
 // [tag.Recipient] doesn't produce.
-func wrap(t *testing.T, r *tag.Recipient, stanzaType string, fileKey []byte) *age.Stanza {
+func wrapLegacy(t *testing.T, r *tag.Recipient, fileKey []byte) *age.Stanza {
 	t.Helper()
+	stanzaType := "p256tag"
 	var pk hpke.PublicKey
 	if r.Hybrid() {
+		stanzaType = "mlkem768p256tag"
 		k, err := hpke.MLKEM768P256().NewPublicKey(r.Bytes())
 		if err != nil {
 			t.Fatal(err)
@@ -269,11 +271,7 @@ func wrap(t *testing.T, r *tag.Recipient, stanzaType string, fileKey []byte) *ag
 	if err != nil {
 		t.Fatal(err)
 	}
-	computeTag := r.Tag
-	if strings.HasSuffix(stanzaType, "v2") {
-		computeTag = r.TagV2
-	}
-	tagArg, err := computeTag(enc)
+	tagArg, err := r.Tag(enc)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,21 +283,36 @@ func wrap(t *testing.T, r *tag.Recipient, stanzaType string, fileKey []byte) *ag
 }
 
 func TestStanzaTypes(t *testing.T) {
+	wrap := func(t *testing.T, r *tag.Recipient, fileKey []byte) *age.Stanza {
+		t.Helper()
+		stanzas, err := r.Wrap(fileKey)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(stanzas) != 1 {
+			t.Fatalf("got %d stanzas, want 1", len(stanzas))
+		}
+		return stanzas[0]
+	}
 	classic, hybrid := tagtest.NewClassicIdentity("test"), tagtest.NewHybridIdentity("test")
 	tests := []struct {
 		stanzaType string
+		wrap       func(t *testing.T, r *tag.Recipient, fileKey []byte) *age.Stanza
 		identity   age.Identity
 		recipient  *tag.Recipient
 	}{
-		{"p256tagv2", classic, classic.Recipient()},
-		{"p256tag", classic, classic.Recipient()},
-		{"mlkem768p256tagv2", hybrid, hybrid.Recipient()},
-		{"mlkem768p256tag", hybrid, hybrid.Recipient()},
+		{"p256tagv2", wrap, classic, classic.Recipient()},
+		{"p256tag", wrapLegacy, classic, classic.Recipient()},
+		{"mlkem768p256tagv2", wrap, hybrid, hybrid.Recipient()},
+		{"mlkem768p256tag", wrapLegacy, hybrid, hybrid.Recipient()},
 	}
 	for _, test := range tests {
 		t.Run(test.stanzaType, func(t *testing.T) {
 			fileKey := bytes.Repeat([]byte{1}, 16)
-			s := wrap(t, test.recipient, test.stanzaType, fileKey)
+			s := test.wrap(t, test.recipient, fileKey)
+			if s.Type != test.stanzaType {
+				t.Fatalf("got stanza type %q, want %q", s.Type, test.stanzaType)
+			}
 			out, err := test.identity.Unwrap([]*age.Stanza{s})
 			if err != nil {
 				t.Fatal(err)
