@@ -22,6 +22,8 @@ import (
 	"io"
 	"log"
 	"os"
+	"strings"
+	"unicode"
 
 	"filippo.io/age/armor"
 	"filippo.io/age/internal/term"
@@ -30,24 +32,37 @@ import (
 // l is a logger with no prefixes.
 var l = log.New(os.Stderr, "", 0)
 
+// sanitize replaces control characters (such as terminal escape sequences)
+// with U+FFFD. It's applied to everything printed to standard error, because
+// it may include text provided by plugins, such as the body of msg and error
+// stanzas. internal/term.printPrompt does the same for plugin prompts.
+func sanitize(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return '\uFFFD'
+		}
+		return r
+	}, s)
+}
+
 func printf(format string, v ...any) {
-	l.Printf("age: "+format, v...)
+	l.Printf("age: %s", sanitize(fmt.Sprintf(format, v...)))
 }
 
 func errorf(format string, v ...any) {
-	l.Printf("age: error: "+format, v...)
+	l.Printf("age: error: %s", sanitize(fmt.Sprintf(format, v...)))
 	l.Printf("age: report unexpected or unhelpful errors at https://filippo.io/age/report")
 	os.Exit(1)
 }
 
 func warningf(format string, v ...any) {
-	l.Printf("age: warning: "+format, v...)
+	l.Printf("age: warning: %s", sanitize(fmt.Sprintf(format, v...)))
 }
 
 func errorWithHint(error string, hints ...string) {
-	l.Printf("age: error: %s", error)
+	l.Printf("age: error: %s", sanitize(error))
 	for _, hint := range hints {
-		l.Printf("age: hint: %s", hint)
+		l.Printf("age: hint: %s", sanitize(hint))
 	}
 	l.Printf("age: report unexpected or unhelpful errors at https://filippo.io/age/report")
 	os.Exit(1)
