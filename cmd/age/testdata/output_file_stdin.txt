@@ -1,0 +1,59 @@
+# https://github.com/FiloSottile/age/issues/766
+
+# testscript's stdin command provides a pipe, so redirecting standard input
+# from a regular file needs a shell.
+[!exec:sh] skip # no shell
+
+age -r age1xmwwc06ly3ee5rytxm9mflaz2u56jjj36s0mypdrwsvlul66mv4q47ryef -o test.age input
+
+# The output is the file standard input is redirected from.
+cp input inputcopy
+! exec sh -c 'age -r age1xmwwc06ly3ee5rytxm9mflaz2u56jjj36s0mypdrwsvlul66mv4q47ryef -o inputcopy <inputcopy'
+stderr 'input and output file are the same'
+cmp inputcopy input
+! exec sh -c 'age -r age1xmwwc06ly3ee5rytxm9mflaz2u56jjj36s0mypdrwsvlul66mv4q47ryef -o inputcopy - <inputcopy'
+stderr 'input and output file are the same'
+cmp inputcopy input
+cp test.age testcopy.age
+! exec sh -c 'age -d -i key.txt -o testcopy.age <testcopy.age'
+stderr 'input and output file are the same'
+cmp testcopy.age test.age
+
+# The identity or recipients file is read from standard input.
+cp key.txt keycopy
+! exec sh -c 'age -d -i - -o keycopy test.age <keycopy'
+stderr 'input and output file are the same'
+cmp keycopy key.txt
+cp recipients.txt recipientscopy
+! exec sh -c 'age -R - -o recipientscopy input <recipientscopy'
+stderr 'input and output file are the same'
+cmp recipientscopy recipients.txt
+
+# A distinct file on standard input is still a valid input.
+exec sh -c 'age -r age1xmwwc06ly3ee5rytxm9mflaz2u56jjj36s0mypdrwsvlul66mv4q47ryef -o other.age <inputcopy'
+cmp inputcopy input
+exec sh -c 'age -d -i key.txt -o other <other.age'
+cmp other input
+
+# An existing output is still valid with standard input from a pipe.
+stdin input
+age -r age1xmwwc06ly3ee5rytxm9mflaz2u56jjj36s0mypdrwsvlul66mv4q47ryef -o other.age
+age -d -i key.txt -o other other.age
+cmp other input
+
+[!symlink] stop # no symlink support
+
+# The output is a symlink to the file standard input is redirected from.
+symlink inputlink -> inputcopy
+! exec sh -c 'age -r age1xmwwc06ly3ee5rytxm9mflaz2u56jjj36s0mypdrwsvlul66mv4q47ryef -o inputlink <inputcopy'
+stderr 'input and output file are the same'
+cmp inputcopy input
+
+-- input --
+age
+-- recipients.txt --
+age1xmwwc06ly3ee5rytxm9mflaz2u56jjj36s0mypdrwsvlul66mv4q47ryef
+-- key.txt --
+# created: 2021-02-02T13:09:43+01:00
+# public key: age1xmwwc06ly3ee5rytxm9mflaz2u56jjj36s0mypdrwsvlul66mv4q47ryef
+AGE-SECRET-KEY-1EGTZVFFV20835NWYV6270LXYVK2VKNX2MMDKWYKLMGR48UAWX40Q2P2LM0

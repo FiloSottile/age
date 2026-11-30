@@ -277,6 +277,10 @@ func main() {
 				errorf("input and output file are the same: %q", name)
 			}
 		}
+		if fi, err := os.Stdin.Stat(); err == nil && outErr == nil &&
+			fi.Mode().IsRegular() && os.SameFile(fi, outFI) {
+			errorf("input and output file are the same: %q", name)
+		}
 		f := newLazyOpener(name)
 		defer func() {
 			if err := f.Close(); err != nil {
