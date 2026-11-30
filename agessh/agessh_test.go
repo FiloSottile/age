@@ -10,6 +10,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/pem"
+	"fmt"
 	"math/big"
 	"reflect"
 	"testing"
@@ -170,6 +171,34 @@ func TestSSHEd25519RoundTrip(t *testing.T) {
 
 	if !bytes.Equal(fileKey, out) {
 		t.Errorf("invalid output: %x, expected %x", out, fileKey)
+	}
+}
+
+func TestRecipientString(t *testing.T) {
+	keys := []string{
+		"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH9pO5pz22JZEasoS2LEWWvJiUYI9M6l1uZc31FGYMXa",
+		"ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDULTit0KUehbigbhsQaZo2oXLgMug8nTfnzDhcf5cEzdOJZyF6i5aRQbqbXIOYeTS3Shpp/iE6d60qi93JBBfveAZqr76tK7lVK8fstvAAGgbo9L9Ru5nhWX0HTlZUOodUT2E0rgAeoFzfvcZTaajzPmikrESmuaJLcdJ3crbCIyovkTxc85KbSn+Ky5grntdVR7GXve0HuIgwuSXGNyO0/hEQyhCEco4w53LZDXl3Dlxgb52u0QCsFFiQJmZ3RWnbCz2mNjM9Vo5KRt2pJ4u74lVsfXCvAqG4GsDd5WXCNRNaQ7gUdw1eSnvvcy3hxeEqLNN9tHaFCjEuyPfXfTVd3t0SlXreyoNbV75rYvZ2F6aLxyMMys+5bpnX0tu2LSq4Bvj5xIsBokjgEd3UXyj1eErsQdUJ0gghAMpXOjVbISwPAGMvUsH2unGbjvfaxnK57S7KAXOYznjhBf5ayIleAc+4LVD/KeMtGbpkyXXozC9jwH9cZBbGU4BtElAbzh8=",
+	}
+	for _, key := range keys {
+		// The comment and the surrounding whitespace are not part of the key.
+		r, err := agessh.ParseRecipient(key + " comment\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, ok := r.(fmt.Stringer)
+		if !ok {
+			t.Fatalf("%T is not a fmt.Stringer", r)
+		}
+		if got := s.String(); got != key {
+			t.Errorf("String() = %q, want %q", got, key)
+		}
+		r2, err := agessh.ParseRecipient(s.String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(r, r2) {
+			t.Errorf("ParseRecipient(String()) is different from the original recipient")
+		}
 	}
 }
 

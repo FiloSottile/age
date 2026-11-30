@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	"filippo.io/age"
 	"filippo.io/age/internal/format"
@@ -35,6 +36,10 @@ import (
 func sshFingerprint(pk ssh.PublicKey) string {
 	h := sha256.Sum256(pk.Marshal())
 	return format.EncodeToString(h[:4])
+}
+
+func authorizedKey(pk ssh.PublicKey) string {
+	return strings.TrimSuffix(string(ssh.MarshalAuthorizedKey(pk)), "\n")
 }
 
 const oaepLabel = "age-encryption.org/v1/ssh-rsa"
@@ -67,6 +72,12 @@ func NewRSARecipient(pk ssh.PublicKey) (*RSARecipient, error) {
 		return nil, errors.New("RSA key size is too small")
 	}
 	return r, nil
+}
+
+// String returns the SSH public key in the authorized_keys format, without a
+// comment. It can be parsed by [ParseRecipient].
+func (r *RSARecipient) String() string {
+	return authorizedKey(r.sshKey)
 }
 
 func (r *RSARecipient) Wrap(fileKey []byte) ([]*age.Stanza, error) {
@@ -168,6 +179,12 @@ func NewEd25519Recipient(pk ssh.PublicKey) (*Ed25519Recipient, error) {
 		sshKey:         pk,
 		theirPublicKey: mpk,
 	}, nil
+}
+
+// String returns the SSH public key in the authorized_keys format, without a
+// comment. It can be parsed by [ParseRecipient].
+func (r *Ed25519Recipient) String() string {
+	return authorizedKey(r.sshKey)
 }
 
 func ParseRecipient(s string) (age.Recipient, error) {
