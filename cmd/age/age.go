@@ -66,8 +66,8 @@ identity file symmetrically, instead or in addition to normal recipients.
 
 Example:
     $ age-keygen -o key.txt
-    Public key: age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p
-    $ tar cvz ~/data | age -r age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p > data.tar.gz.age
+    Public key: age1pq167[... 1950 more characters ...]
+    $ tar cvz ~/data | age -r age1pq167[...] > data.tar.gz.age
     $ age --decrypt -i key.txt -o data.tar.gz data.tar.gz.age`
 
 // stdinInUse is used to ensure only one of input, recipients, or identities
