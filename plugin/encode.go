@@ -85,6 +85,9 @@ func validPluginName(name string) bool {
 // EncodeX25519Recipient encodes a native X25519 recipient from a
 // [crypto/ecdh.X25519] public key. It's meant for plugins that implement
 // identities that are compatible with native recipients.
+//
+// Deprecated: X25519 keys are not post-quantum. Use [EncodeHybridRecipient].
+// See https://age-encryption.org/pq-warning for more details.
 func EncodeX25519Recipient(pk *ecdh.PublicKey) (string, error) {
 	if pk.Curve() != ecdh.X25519() {
 		return "", fmt.Errorf("wrong ecdh Curve")

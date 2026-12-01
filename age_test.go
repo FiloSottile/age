@@ -23,9 +23,20 @@ import (
 	"filippo.io/age/plugin"
 )
 
+// publicKey is a post-quantum recipient, which starts with "age1pq1" and is
+// nearly two thousand characters long.
+var publicKey string
+
+func init() {
+	identity, err := age.GenerateHybridIdentity()
+	if err != nil {
+		log.Fatalf("Failed to generate key pair: %v", err)
+	}
+	publicKey = identity.Recipient().String()
+}
+
 func ExampleEncrypt() {
-	publicKey := "age1cy0su9fwf3gf9mw868g5yut09p6nytfmmnktexz2ya5uqg9vl9sss4euqm"
-	recipient, err := age.ParseX25519Recipient(publicKey)
+	recipient, err := age.ParseHybridRecipient(publicKey)
 	if err != nil {
 		log.Fatalf("Failed to parse public key %q: %v", publicKey, err)
 	}
@@ -45,7 +56,7 @@ func ExampleEncrypt() {
 
 	fmt.Printf("Encrypted file size: %d\n", out.Len())
 	// Output:
-	// Encrypted file size: 219
+	// Encrypted file size: 1678
 }
 
 // DO NOT hardcode the private key. Store it in a secret storage solution,
@@ -110,17 +121,17 @@ func ExampleParseIdentities() {
 	// File contents: "Black lives matter."
 }
 
-func ExampleGenerateX25519Identity() {
-	identity, err := age.GenerateX25519Identity()
+func ExampleGenerateHybridIdentity() {
+	identity, err := age.GenerateHybridIdentity()
 	if err != nil {
 		log.Fatalf("Failed to generate key pair: %v", err)
 	}
 
-	fmt.Printf("Public key: %s...\n", identity.Recipient().String()[:4])
-	fmt.Printf("Private key: %s...\n", identity.String()[:16])
+	fmt.Printf("Public key: %s...\n", identity.Recipient().String()[:7])
+	fmt.Printf("Private key: %s...\n", identity.String()[:19])
 	// Output:
-	// Public key: age1...
-	// Private key: AGE-SECRET-KEY-1...
+	// Public key: age1pq1...
+	// Private key: AGE-SECRET-KEY-PQ-1...
 }
 
 const helloWorld = "Hello, Twitch!"
@@ -262,6 +273,41 @@ AGE-SECRET-KEY--1D6K0SGAX3NU66R4GYFZY0UQWCLM3UUSF3CXLW4KXZM342WQSJ82QKU59Q`},
 	}
 }
 
+func TestParsePostQuantumRecipients(t *testing.T) {
+	i, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	hybrid := i.Recipient().String()
+	const x25519 = "age1cy0su9fwf3gf9mw868g5yut09p6nytfmmnktexz2ya5uqg9vl9sss4euqm"
+
+	file := "# a comment\n" + hybrid + "\n\n" + hybrid + "\n"
+	recipients, err := age.ParsePostQuantumRecipients(strings.NewReader(file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recipients) != 2 {
+		t.Errorf("got %d recipients, want 2", len(recipients))
+	}
+	for _, r := range recipients {
+		if r, ok := r.(*age.HybridRecipient); !ok || r.String() != hybrid {
+			t.Errorf("got recipient %v, want %v", r, hybrid)
+		}
+	}
+
+	file = hybrid + "\n" + x25519 + "\n"
+	if _, err := age.ParseRecipients(strings.NewReader(file)); err != nil {
+		t.Errorf("ParseRecipients rejected an X25519 recipient: %v", err)
+	}
+	_, err = age.ParsePostQuantumRecipients(strings.NewReader(file))
+	if err == nil {
+		t.Fatal("expected an error for an X25519 recipient, got nil")
+	}
+	if got, want := err.Error(), "error at line 2: recipient is not post-quantum"; got != want {
+		t.Errorf("got error %q, want %q", got, want)
+	}
+}
+
 func TestParseErrorsDoNotIncludeLine(t *testing.T) {
 	x25519, err := age.GenerateX25519Identity()
 	if err != nil {
@@ -296,6 +342,14 @@ func TestParseErrorsDoNotIncludeLine(t *testing.T) {
 		}},
 		{"recipients/hybrid", hybrid.String(), func(r io.Reader) error {
 			_, err := age.ParseRecipients(r)
+			return err
+		}},
+		{"post-quantum recipients/x25519", x25519.String(), func(r io.Reader) error {
+			_, err := age.ParsePostQuantumRecipients(r)
+			return err
+		}},
+		{"post-quantum recipients/hybrid", hybrid.String(), func(r io.Reader) error {
+			_, err := age.ParsePostQuantumRecipients(r)
 			return err
 		}},
 	}

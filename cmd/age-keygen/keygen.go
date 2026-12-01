@@ -142,7 +142,7 @@ func generate(out *os.File, pq bool) {
 		i = k
 		r = k.Recipient()
 	} else {
-		k, err := age.GenerateX25519Identity()
+		k, err := age.GenerateX25519Identity() //lint:ignore SA1019 intentional
 		if err != nil {
 			errorf("internal error: %v", err)
 		}

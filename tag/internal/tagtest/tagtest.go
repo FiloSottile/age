@@ -36,7 +36,7 @@ func (i *ClassicIdentity) Recipient() *tag.Recipient {
 	if err != nil {
 		panic(fmt.Sprintf("failed to parse public key: %v", err))
 	}
-	r, err := tag.NewClassicRecipient(p.BytesCompressed())
+	r, err := tag.NewClassicRecipient(p.BytesCompressed()) //lint:ignore SA1019 intentional
 	if err != nil {
 		panic(fmt.Sprintf("failed to create recipient: %v", err))
 	}
