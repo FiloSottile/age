@@ -26,6 +26,7 @@ Options:
                               post-quantum hybrid ML-KEM-768 + X25519 one.
     -o, --output OUTPUT       Write the result to the file at path OUTPUT.
     -y                        Convert an identity file to a recipients file.
+    -v, --version             Print the version.
 
 age-keygen generates a new native post-quantum hybrid ML-KEM-768 + X25519 key
 pair, and outputs it to standard output or to the OUTPUT file.
@@ -66,6 +67,7 @@ func main() {
 	var outFlag string
 	var pqFlag, versionFlag, convertFlag bool
 
+	flag.BoolVar(&versionFlag, "v", false, "print the version")
 	flag.BoolVar(&versionFlag, "version", false, "print the version")
 	flag.BoolVar(&pqFlag, "pq", true, "generate a post-quantum key pair")
 	flag.BoolVar(&convertFlag, "y", false, "convert identities to recipients")
