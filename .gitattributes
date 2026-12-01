@@ -1,2 +1,3 @@
 *.age binary
 testdata/testkit/* binary
+cmd/age/testdata/*.txt -text
