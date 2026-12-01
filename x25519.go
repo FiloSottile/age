@@ -47,6 +47,9 @@ func newX25519RecipientFromPoint(publicKey []byte) (*X25519Recipient, error) {
 
 // ParseX25519Recipient returns a new X25519Recipient from a Bech32 public key
 // encoding with the "age1" prefix.
+//
+// Deprecated: X25519 keys are not post-quantum. Use [ParseHybridRecipient].
+// See https://age-encryption.org/pq-warning for more details.
 func ParseX25519Recipient(s string) (*X25519Recipient, error) {
 	t, k, err := bech32.Decode(s)
 	if err != nil {
@@ -129,6 +132,9 @@ func newX25519IdentityFromScalar(secretKey []byte) (*X25519Identity, error) {
 }
 
 // GenerateX25519Identity randomly generates a new X25519Identity.
+//
+// Deprecated: X25519 keys are not post-quantum. Use [GenerateHybridIdentity].
+// See https://age-encryption.org/pq-warning for more details.
 func GenerateX25519Identity() (*X25519Identity, error) {
 	secretKey := make([]byte, curve25519.ScalarSize)
 	if _, err := rand.Read(secretKey); err != nil {

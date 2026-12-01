@@ -29,10 +29,11 @@
 // files can be parsed with [ParseIdentities].
 //
 // When integrating age into a new system, it's recommended that you only
-// support native (X25519 and hybrid) keys, and not SSH keys. The latter are
-// supported for manual encryption operations. If you need to tie into existing
-// key management infrastructure, you might want to consider implementing your
-// own [Recipient] and [Identity].
+// support native post-quantum keys ([HybridRecipient] and [HybridIdentity]),
+// and not X25519 or SSH keys. The latter are supported for existing keys and
+// for manual encryption operations. If you need to tie into existing key
+// management infrastructure, you might want to consider implementing your own
+// [Recipient] and [Identity].
 //
 // # Backwards compatibility
 //

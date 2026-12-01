@@ -44,7 +44,7 @@ func main() {
 	}
 
 	p.HandleRecipient(func(b []byte) (age.Recipient, error) {
-		return tag.NewClassicRecipient(b)
+		return tag.NewClassicRecipient(b) //lint:ignore SA1019 intentional
 	})
 
 	os.Exit(p.Main())

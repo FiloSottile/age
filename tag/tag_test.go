@@ -67,6 +67,25 @@ func TestClassicRoundTrip(t *testing.T) {
 	}
 }
 
+func TestParseHybridRecipient(t *testing.T) {
+	hybrid := tagtest.NewHybridIdentity("test").Recipient()
+	r, err := tag.ParseHybridRecipient(hybrid.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.String() != hybrid.String() {
+		t.Errorf("recipient did not round-trip through parsing: got %q, want %q", r.String(), hybrid.String())
+	}
+
+	classic := tagtest.NewClassicIdentity("test").Recipient()
+	if _, err := tag.ParseHybridRecipient(classic.String()); err == nil {
+		t.Error("expected an error for a classic recipient, got nil")
+	}
+	if _, err := tag.ParseHybridRecipient("age1tagpq1invalid"); err == nil {
+		t.Error("expected an error for an invalid recipient, got nil")
+	}
+}
+
 func TestHybridRoundTrip(t *testing.T) {
 	i := tagtest.NewHybridIdentity("test")
 	r := i.Recipient()
@@ -176,7 +195,7 @@ func TestTagCollision(t *testing.T) {
 }
 
 func TestTagHybridMixingRestrictions(t *testing.T) {
-	x25519, err := age.GenerateX25519Identity()
+	x25519, err := age.GenerateX25519Identity() //lint:ignore SA1019 intentional
 	if err != nil {
 		t.Fatal(err)
 	}

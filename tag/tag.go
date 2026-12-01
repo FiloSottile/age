@@ -40,6 +40,10 @@ var _ age.Recipient = &Recipient{}
 
 // ParseRecipient returns a new [Recipient] from a Bech32 public key
 // encoding with the "age1tag1" or "age1tagpq1" prefix.
+//
+// Deprecated: ParseRecipient accepts P-256 recipients, which are not
+// post-quantum. Use [ParseHybridRecipient].
+// See https://age-encryption.org/pq-warning for more details.
 func ParseRecipient(s string) (*Recipient, error) {
 	t, k, err := plugin.ParseRecipient(s)
 	if err != nil {
@@ -63,10 +67,26 @@ func ParseRecipient(s string) (*Recipient, error) {
 	}
 }
 
+// ParseHybridRecipient returns a new hybrid [Recipient] from a Bech32
+// public key encoding with the "age1tagpq1" prefix.
+func ParseHybridRecipient(s string) (*Recipient, error) {
+	r, err := ParseRecipient(s)
+	if err != nil {
+		return nil, err
+	}
+	if !r.Hybrid() {
+		return nil, fmt.Errorf("recipient %q is not post-quantum", s)
+	}
+	return r, nil
+}
+
 const compressedPointSize = 1 + 32
 const uncompressedPointSize = 1 + 32 + 32
 
 // NewClassicRecipient returns a new P-256 [Recipient] from a raw public key.
+//
+// Deprecated: P-256 keys are not post-quantum. Use [NewHybridRecipient].
+// See https://age-encryption.org/pq-warning for more details.
 func NewClassicRecipient(publicKey []byte) (*Recipient, error) {
 	if len(publicKey) != compressedPointSize {
 		return nil, fmt.Errorf("invalid tag recipient public key size %d", len(publicKey))
