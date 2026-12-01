@@ -76,14 +76,14 @@
 </p>
 <h2 id="SYNOPSIS">SYNOPSIS</h2>
 
-<p><code>age-keygen</code> [<code>-pq</code>] [<code>-o</code> <var>OUTPUT</var>]<br>
+<p><code>age-keygen</code> [<code>-pq=false</code>] [<code>-o</code> <var>OUTPUT</var>]<br>
 <code>age-keygen</code> <code>-y</code> [<code>-o</code> <var>OUTPUT</var>] [<var>INPUT</var>]<br></p>
 
 <h2 id="DESCRIPTION">DESCRIPTION</h2>
 
-<p><code>age-keygen</code> generates a new native <a class="man-ref" href="age.1.html">age<span class="s">(1)</span></a> key pair, and outputs the identity to
-standard output or to the <var>OUTPUT</var> file. The output includes the public key and
-the current time as comments.</p>
+<p><code>age-keygen</code> generates a new native <a class="man-ref" href="age.1.html">age<span class="s">(1)</span></a> post-quantum hybrid ML-KEM-768 +
+X25519 key pair, and outputs the identity to standard output or to the <var>OUTPUT</var>
+file. The output includes the public key and the current time as comments.</p>
 
 <p>If the output is not going to a terminal, <code>age-keygen</code> prints the public key to
 standard error.</p>
@@ -91,10 +91,11 @@ standard error.</p>
 <h2 id="OPTIONS">OPTIONS</h2>
 
 <dl>
-<dt><code>-pq</code></dt>
-<dd>  Generate a post-quantum hybrid ML-KEM-768 + X25519 key pair.
+<dt><code>-pq=false</code></dt>
+<dd>  Generate a traditional X25519 key pair, instead of a post-quantum hybrid
+  ML-KEM-768 + X25519 one.
 
-    <p>In the future, this might become the default.</p>
+    <p>Traditional key pairs are not secure against future quantum computers.</p>
 </dd>
 <dt>
 <code>-o</code>, <code>--output</code>=<var>OUTPUT</var>
@@ -114,7 +115,7 @@ standard error.</p>
 
 <p>Generate a new post-quantum identity:</p>
 
-<pre><code>$ age-keygen -pq
+<pre><code>$ age-keygen
 # created: 2025-11-17T13:39:06+01:00
 # public key: age1pq167[... 1950 more characters ...]
 AGE-SECRET-KEY-PQ-1K30MYPZAHAXHR22YHH27EGDVLU0QNSUH3DSV7J7NR3X6D9LHXNWSDLTV4T
@@ -122,7 +123,7 @@ AGE-SECRET-KEY-PQ-1K30MYPZAHAXHR22YHH27EGDVLU0QNSUH3DSV7J7NR3X6D9LHXNWSDLTV4T
 
 <p>Generate a new traditional identity:</p>
 
-<pre><code>$ age-keygen
+<pre><code>$ age-keygen -pq=false
 # created: 2021-01-02T15:30:45+01:00
 # public key: age1lvyvwawkr0mcnnnncaghunadrqkmuf9e6507x9y920xxpp866cnql7dp2z
 AGE-SECRET-KEY-1N9JEPW6DWJ0ZQUDX63F5A03GX8QUW7PXDE39N8UYF82VZ9PC8UFS3M7XA9
@@ -130,7 +131,7 @@ AGE-SECRET-KEY-1N9JEPW6DWJ0ZQUDX63F5A03GX8QUW7PXDE39N8UYF82VZ9PC8UFS3M7XA9
 
 <p>Write a new post-quantum identity to <code>key.txt</code>:</p>
 
-<pre><code>$ age-keygen -pq -o key.txt
+<pre><code>$ age-keygen -o key.txt
 Public key: age1pq1cd[... 1950 more characters ...]
 </code></pre>
 
@@ -150,7 +151,7 @@ age1pq1cd[... 1950 more characters ...]
 
   <ol class='man-decor man-foot man foot'>
     <li class='tl'></li>
-    <li class='tc'>August 2026</li>
+    <li class='tc'>December 2026</li>
     <li class='tr'>age-keygen(1)</li>
   </ol>
 
