@@ -510,8 +510,14 @@ func decrypt(identities []age.Identity, in io.Reader, out io.Writer) {
 	}
 
 	const maxWhitespace = 1024
-	start, _ := rr.Peek(maxWhitespace + len(armor.Header))
-	if strings.HasPrefix(string(bytes.TrimSpace(start)), armor.Header) {
+	const utf8BOM = "\xef\xbb\xbf"
+	start, _ := rr.Peek(maxWhitespace + len(armor.Header) + len(utf8BOM))
+	armorStart, hasBOM := bytes.CutPrefix(start, []byte(utf8BOM))
+	if bytes.HasPrefix(bytes.TrimSpace(armorStart), []byte(armor.Header)) {
+		if hasBOM {
+			// Windows PowerShell may add a UTF-8 BOM when redirecting text.
+			_, _ = rr.Discard(len(utf8BOM))
+		}
 		in = armor.NewReader(rr)
 	} else {
 		in = rr
