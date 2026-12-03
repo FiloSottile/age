@@ -5,6 +5,15 @@ go 1.25.0
 // Release build version.
 toolchain go1.27.0
 
+tool (
+	filippo.io/age/cmd/age
+	filippo.io/age/cmd/age-inspect
+	filippo.io/age/cmd/age-keygen
+	filippo.io/age/cmd/age-plugin-batchpass
+	filippo.io/age/extra/age-plugin-tag
+	filippo.io/age/extra/age-plugin-pq
+)
+
 require (
 	filippo.io/edwards25519 v1.2.0
 	filippo.io/hpke v0.4.0
