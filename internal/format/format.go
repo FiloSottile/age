@@ -112,6 +112,9 @@ func (r *Stanza) Marshal(w io.Writer) error {
 	if !isValidString(r.Type) {
 		return fmt.Errorf("invalid stanza type: %q", r.Type)
 	}
+	if len(r.Args) > maxStanzaArgs {
+		return fmt.Errorf("too many stanza arguments: maximum is %d", maxStanzaArgs)
+	}
 	for _, a := range r.Args {
 		if !isValidString(a) {
 			return fmt.Errorf("invalid stanza argument: %q", a)

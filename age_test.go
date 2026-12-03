@@ -871,6 +871,36 @@ func TestRecipientStanzaLimit(t *testing.T) {
 	})
 }
 
+type manyArgsRecipient struct{ args int }
+
+func (r manyArgsRecipient) Wrap(fileKey []byte) ([]*age.Stanza, error) {
+	args := make([]string, r.args)
+	for i := range args {
+		args[i] = "a"
+	}
+	return []*age.Stanza{{Type: "test", Args: args, Body: make([]byte, 16)}}, nil
+}
+
+func TestRecipientStanzaArgsLimit(t *testing.T) {
+	t.Run("at limit", func(t *testing.T) {
+		buf := new(bytes.Buffer)
+		w, err := age.Encrypt(buf, manyArgsRecipient{args: 128})
+		if err != nil {
+			t.Fatalf("Encrypt rejected 128 stanza arguments: %v", err)
+		}
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+	})
+	t.Run("over limit", func(t *testing.T) {
+		if _, err := age.Encrypt(io.Discard, manyArgsRecipient{args: 129}); err == nil {
+			t.Fatal("Encrypt accepted 129 stanza arguments")
+		} else if !strings.Contains(err.Error(), "too many stanza arguments") {
+			t.Fatalf("unexpected error: %v", err)
+		}
+	})
+}
+
 func TestScryptLabels(t *testing.T) {
 	r, err := age.NewScryptRecipient("xxx")
 	if err != nil {

@@ -309,3 +309,33 @@ func TestMarshalStanzaLimit(t *testing.T) {
 		t.Errorf("Marshal wrote %d bytes before failing", buf.Len())
 	}
 }
+
+func TestMarshalStanzaArgsLimit(t *testing.T) {
+	stanza := func(n int) *format.Stanza {
+		args := make([]string, n)
+		for i := range args {
+			args[i] = "a"
+		}
+		return &format.Stanza{Type: "test", Args: args, Body: []byte("x")}
+	}
+
+	// A stanza at the limit must round-trip, so that the write-side limit is
+	// not stricter than the parser's.
+	h := &format.Header{Recipients: []*format.Stanza{stanza(128)}, MAC: make([]byte, 32)}
+	buf := new(bytes.Buffer)
+	if err := h.Marshal(buf); err != nil {
+		t.Fatalf("Marshal rejected 128 arguments: %v", err)
+	}
+	if _, _, err := format.Parse(bytes.NewReader(buf.Bytes())); err != nil {
+		t.Errorf("header with 128 stanza arguments does not parse: %v", err)
+	}
+
+	buf.Reset()
+	err := stanza(129).Marshal(buf)
+	if err == nil || !strings.Contains(err.Error(), "too many stanza arguments") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if buf.Len() != 0 {
+		t.Errorf("Marshal wrote %d bytes before failing", buf.Len())
+	}
+}
