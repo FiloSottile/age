@@ -309,3 +309,33 @@ func TestMarshalStanzaLimit(t *testing.T) {
 		t.Errorf("Marshal wrote %d bytes before failing", buf.Len())
 	}
 }
+
+func TestBoundedStanzaReader(t *testing.T) {
+	tooLarge := errors.New("limit exceeded")
+
+	stanza1 := "-> test arg\n"
+	stanza2 := "-> next\n\n"
+	full := stanza1 + "\n" + stanza2
+
+	sr := format.NewBoundedStanzaReader(bufio.NewReader(strings.NewReader(full)), len(full), tooLarge)
+	if _, err := sr.ReadStanza(); err != nil {
+		t.Fatalf("first stanza at exact limit failed: %v", err)
+	}
+	if _, err := sr.ReadStanza(); err != nil {
+		t.Fatalf("second stanza at exact limit failed: %v", err)
+	}
+
+	srOver := format.NewBoundedStanzaReader(bufio.NewReader(strings.NewReader(full)), len(full)-1, tooLarge)
+	if _, err := srOver.ReadStanza(); err != nil {
+		t.Fatalf("first stanza failed unexpectedly: %v", err)
+	}
+	if _, err := srOver.ReadStanza(); !errors.Is(err, tooLarge) {
+		t.Fatalf("second stanza error = %v, want errors.Is(_, %v)", err, tooLarge)
+	}
+
+	unterminated := bytes.Repeat([]byte{'a'}, 100)
+	srLine := format.NewBoundedStanzaReader(bufio.NewReader(bytes.NewReader(unterminated)), 64, tooLarge)
+	if _, err := srLine.ReadStanza(); !errors.Is(err, tooLarge) {
+		t.Fatalf("unterminated line error = %v, want errors.Is(_, %v)", err, tooLarge)
+	}
+}

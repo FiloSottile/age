@@ -69,6 +69,10 @@ func (r *Recipient) Wrap(fileKey []byte) (stanzas []*age.Stanza, err error) {
 	return
 }
 
+const maxPluginOutputBytes = 2 << 20 // 2 MiB
+
+var errPluginOutputExceeded = errors.New("plugin output exceeds 2 MiB")
+
 func (r *Recipient) WrapWithLabels(fileKey []byte) (stanzas []*age.Stanza, labels []string, err error) {
 	defer func() {
 		if err != nil {
@@ -82,6 +86,10 @@ func (r *Recipient) WrapWithLabels(fileKey []byte) (stanzas []*age.Stanza, label
 	}
 	defer conn.Close()
 
+	return r.wrapWithConn(conn, fileKey)
+}
+
+func (r *Recipient) wrapWithConn(conn io.ReadWriter, fileKey []byte) (stanzas []*age.Stanza, labels []string, err error) {
 	// Phase 1: client sends recipient or identity and file key
 	addType := "add-recipient"
 	if r.identity {
@@ -104,7 +112,7 @@ func (r *Recipient) WrapWithLabels(fileKey []byte) (stanzas []*age.Stanza, label
 	}
 
 	// Phase 2: plugin responds with stanzas
-	sr := format.NewStanzaReader(bufio.NewReader(conn))
+	sr := format.NewBoundedStanzaReader(bufio.NewReader(conn), maxPluginOutputBytes, errPluginOutputExceeded)
 ReadLoop:
 	for {
 		s, err := r.ui.readStanza(r.name, sr)
@@ -235,6 +243,10 @@ func (i *Identity) Unwrap(stanzas []*age.Stanza) (fileKey []byte, err error) {
 	}
 	defer conn.Close()
 
+	return i.unwrapWithConn(conn, stanzas)
+}
+
+func (i *Identity) unwrapWithConn(conn io.ReadWriter, stanzas []*age.Stanza) (fileKey []byte, err error) {
 	// Phase 1: client sends the plugin the identity string and the stanzas
 	if err := writeStanza(conn, "add-identity", i.encoding); err != nil {
 		return nil, err
@@ -257,7 +269,7 @@ func (i *Identity) Unwrap(stanzas []*age.Stanza) (fileKey []byte, err error) {
 	}
 
 	// Phase 2: plugin responds with various commands and a file key
-	sr := format.NewStanzaReader(bufio.NewReader(conn))
+	sr := format.NewBoundedStanzaReader(bufio.NewReader(conn), maxPluginOutputBytes, errPluginOutputExceeded)
 ReadLoop:
 	for {
 		s, err := i.ui.readStanza(i.name, sr)
@@ -337,7 +349,7 @@ type ClientUI struct {
 	WaitTimer func(name string)
 }
 
-func (c *ClientUI) handle(name string, conn *clientConnection, s *format.Stanza) (ok bool, err error) {
+func (c *ClientUI) handle(name string, conn io.Writer, s *format.Stanza) (ok bool, err error) {
 	switch s.Type {
 	case "msg":
 		if c.DisplayMessage == nil {
