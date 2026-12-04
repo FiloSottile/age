@@ -352,3 +352,109 @@ func TestControlCharacters(t *testing.T) {
 		t.Errorf("plugin messages = %q, want %q", messages, want)
 	}
 }
+
+type mockConn struct {
+	io.Reader
+}
+
+func (mockConn) Write(p []byte) (int, error) {
+	return len(p), nil
+}
+
+type repeatingReader struct {
+	prefix  []byte
+	pattern []byte
+	pos     int
+	read    int
+}
+
+func (r *repeatingReader) Read(p []byte) (int, error) {
+	n := 0
+	if len(r.prefix) > 0 {
+		k := copy(p, r.prefix)
+		r.prefix = r.prefix[k:]
+		n += k
+	}
+	for n < len(p) {
+		k := copy(p[n:], r.pattern[r.pos:])
+		r.pos = (r.pos + k) % len(r.pattern)
+		n += k
+	}
+	r.read += n
+	return n, nil
+}
+
+func TestPluginOutputSizeLimit(t *testing.T) {
+	bodyLine := []byte(strings.Repeat("A", 64) + "\n")
+
+	t.Run("Identity.Unwrap stops unbounded file-key stream", func(t *testing.T) {
+		id, err := NewIdentityWithoutData("hog", &ClientUI{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		stream := &repeatingReader{
+			prefix:  []byte("-> file-key 0\n"),
+			pattern: bodyLine,
+		}
+		_, err = id.unwrapWithConn(mockConn{stream}, []*age.Stanza{{Type: "test"}})
+		if !errors.Is(err, errPluginOutputExceeded) {
+			t.Fatalf("unwrapWithConn error = %v, want errors.Is(_, errPluginOutputExceeded)", err)
+		}
+		if stream.read > maxPluginOutputBytes+bufio.NewReader(nil).Size() {
+			t.Fatalf("read %d bytes from unbounded stream, want <= limit + buffer", stream.read)
+		}
+	})
+
+	t.Run("Recipient.WrapWithLabels stops unbounded recipient-stanza stream", func(t *testing.T) {
+		r, err := NewRecipient(EncodeRecipient("hog", nil), &ClientUI{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		stream := &repeatingReader{
+			prefix:  []byte("-> recipient-stanza 0 test\n"),
+			pattern: bodyLine,
+		}
+		_, _, err = r.wrapWithConn(mockConn{stream}, make([]byte, 16))
+		if !errors.Is(err, errPluginOutputExceeded) {
+			t.Fatalf("wrapWithConn error = %v, want errors.Is(_, errPluginOutputExceeded)", err)
+		}
+		if stream.read > maxPluginOutputBytes+bufio.NewReader(nil).Size() {
+			t.Fatalf("read %d bytes from unbounded stream, want <= limit + buffer", stream.read)
+		}
+	})
+
+	t.Run("Identity.Unwrap and Recipient.WrapWithLabels succeed within limit", func(t *testing.T) {
+		wantKey := bytes.Repeat([]byte{0x42}, 16)
+		var unwrapResp bytes.Buffer
+		_ = (&format.Stanza{Type: "file-key", Args: []string{"0"}, Body: wantKey}).Marshal(&unwrapResp)
+		_ = (&format.Stanza{Type: "done"}).Marshal(&unwrapResp)
+
+		id, err := NewIdentityWithoutData("ok", &ClientUI{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		gotKey, err := id.unwrapWithConn(mockConn{&unwrapResp}, []*age.Stanza{{Type: "test"}})
+		if err != nil {
+			t.Fatalf("unwrapWithConn unexpected error: %v", err)
+		}
+		if !bytes.Equal(gotKey, wantKey) {
+			t.Fatalf("got key %x, want %x", gotKey, wantKey)
+		}
+
+		var wrapResp bytes.Buffer
+		_ = (&format.Stanza{Type: "recipient-stanza", Args: []string{"0", "test"}, Body: []byte("wrapped")}).Marshal(&wrapResp)
+		_ = (&format.Stanza{Type: "done"}).Marshal(&wrapResp)
+
+		rec, err := NewRecipient(EncodeRecipient("ok", nil), &ClientUI{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		stanzas, _, err := rec.wrapWithConn(mockConn{&wrapResp}, wantKey)
+		if err != nil {
+			t.Fatalf("wrapWithConn unexpected error: %v", err)
+		}
+		if len(stanzas) != 1 || stanzas[0].Type != "test" || string(stanzas[0].Body) != "wrapped" {
+			t.Fatalf("unexpected stanzas: %+v", stanzas)
+		}
+	})
+}

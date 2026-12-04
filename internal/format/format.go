@@ -181,6 +181,18 @@ func NewStanzaReader(r *bufio.Reader) *StanzaReader {
 	return &StanzaReader{r: r}
 }
 
+// NewBoundedStanzaReader returns a StanzaReader that reads at most maxBytes from
+// r, returning tooLarge if the limit is exceeded.
+func NewBoundedStanzaReader(r *bufio.Reader, maxBytes int, tooLarge error) *StanzaReader {
+	return &StanzaReader{
+		r: &limitedReader{
+			r:        r,
+			max:      maxBytes,
+			tooLarge: tooLarge,
+		},
+	}
+}
+
 func (r *StanzaReader) ReadStanza() (s *Stanza, err error) {
 	// Read errors are unrecoverable.
 	if r.err != nil {
@@ -238,17 +250,19 @@ const (
 	maxStanzaArgs       = 128
 )
 
-type headerReader struct {
-	r *bufio.Reader
-	n int
+type limitedReader struct {
+	r        *bufio.Reader
+	n        int
+	max      int
+	tooLarge error
 }
 
-func (r *headerReader) ReadBytes(delim byte) ([]byte, error) {
+func (r *limitedReader) ReadBytes(delim byte) ([]byte, error) {
 	var line []byte
 	for {
 		frag, err := r.r.ReadSlice(delim)
-		if len(frag) > maxHeaderBytes-r.n {
-			return nil, errorf("header exceeds 2 MiB")
+		if len(frag) > r.max-r.n {
+			return nil, r.tooLarge
 		}
 		r.n += len(frag)
 		line = append(line, frag...)
@@ -258,14 +272,28 @@ func (r *headerReader) ReadBytes(delim byte) ([]byte, error) {
 	}
 }
 
+type headerReader struct {
+	limitedReader
+}
+
+func newHeaderReader(r *bufio.Reader) *headerReader {
+	return &headerReader{
+		limitedReader: limitedReader{
+			r:        r,
+			max:      maxHeaderBytes,
+			tooLarge: errorf("header exceeds 2 MiB"),
+		},
+	}
+}
+
 func (r *headerReader) ReadString(delim byte) (string, error) {
 	line, err := r.ReadBytes(delim)
 	return string(line), err
 }
 
 func (r *headerReader) Peek(n int) ([]byte, error) {
-	if r.n+n > maxHeaderBytes {
-		return nil, errorf("header exceeds 2 MiB")
+	if r.n+n > r.max {
+		return nil, r.tooLarge
 	}
 	return r.r.Peek(n)
 }
@@ -300,7 +328,7 @@ func describeIntro(line string) string {
 func Parse(input io.Reader) (*Header, io.Reader, error) {
 	h := &Header{}
 	rr := bufio.NewReader(input)
-	hr := &headerReader{r: rr}
+	hr := newHeaderReader(rr)
 
 	line, err := hr.ReadString('\n')
 	if err == io.EOF {
