@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -64,6 +65,34 @@ func TestOutputWriteErrors(t *testing.T) {
 			}
 			if !strings.Contains(stderr.String(), "failed to write output") {
 				t.Errorf("stderr = %q", stderr)
+			}
+		})
+	}
+}
+
+func TestWorldReadableWarning(t *testing.T) {
+	for _, mode := range []os.FileMode{0600, 0644} {
+		t.Run(mode.String(), func(t *testing.T) {
+			f, err := os.Create(filepath.Join(t.TempDir(), "key.txt"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer f.Close()
+			// Set the mode explicitly, as the umask applies on creation.
+			if err := f.Chmod(mode); err != nil && runtime.GOOS != "windows" {
+				t.Fatal(err)
+			}
+			stderr := &strings.Builder{}
+			cmd := exec.Command("age-keygen")
+			cmd.Stdout = f
+			cmd.Stderr = stderr
+			if err := cmd.Run(); err != nil {
+				t.Fatalf("age-keygen: %v, stderr = %q", err, stderr)
+			}
+			// Windows reports 0666 for any writable file, so never warn there.
+			want := mode == 0644 && runtime.GOOS != "windows"
+			if got := strings.Contains(stderr.String(), "world-readable"); got != want {
+				t.Errorf("warned = %v, want %v, stderr = %q", got, want, stderr)
 			}
 		})
 	}
