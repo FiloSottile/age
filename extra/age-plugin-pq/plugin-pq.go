@@ -6,6 +6,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"runtime"
 	"runtime/debug"
 
 	"filippo.io/age"
@@ -90,7 +91,8 @@ func main() {
 			}()
 			out = f
 		}
-		if fi, err := out.Stat(); err == nil && fi.Mode().IsRegular() && fi.Mode().Perm()&0004 != 0 {
+		// Windows reports every writable file as 0666, so skip the check there.
+		if fi, err := out.Stat(); err == nil && runtime.GOOS != "windows" && fi.Mode().IsRegular() && fi.Mode().Perm()&0004 != 0 {
 			warning("writing secret key to a world-readable file")
 		}
 		if _, err := out.Write(converted); err != nil {

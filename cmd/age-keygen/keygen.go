@@ -10,6 +10,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"runtime"
 	"runtime/debug"
 	"time"
 
@@ -124,11 +125,21 @@ func main() {
 	if convertFlag {
 		writef(out, "%s", converted)
 	} else {
-		if fi, err := out.Stat(); err == nil && fi.Mode().IsRegular() && fi.Mode().Perm()&0004 != 0 {
+		if worldReadable(out) {
 			warning("writing secret key to a world-readable file")
 		}
 		generate(out, pqFlag)
 	}
+}
+
+func worldReadable(f *os.File) bool {
+	// Windows has no Unix permission bits, and Go reports every writable file
+	// there as 0666, so they say nothing about who can read it.
+	if runtime.GOOS == "windows" {
+		return false
+	}
+	fi, err := f.Stat()
+	return err == nil && fi.Mode().IsRegular() && fi.Mode().Perm()&0004 != 0
 }
 
 func generate(out *os.File, pq bool) {
