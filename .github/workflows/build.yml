@@ -103,6 +103,8 @@ jobs:
         with:
           pattern: age-artifacts-*
           merge-multiple: true
+      - name: Generate checksums
+        run: sha256sum age-* > "age-$GITHUB_REF_NAME-checksums.txt"
       - name: Generate artifacts attestation
         uses: actions/attest-build-provenance@v4
         with:
